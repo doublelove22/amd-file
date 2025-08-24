@@ -1,0 +1,30 @@
+diff --git a/vllm/attention/layer.py b/vllm/attention/layer.py
+index 04ab100c8..afcf0e726 100644
+--- a/vllm/attention/layer.py
++++ b/vllm/attention/layer.py
+@@ -6,6 +6,7 @@ from typing import List, Optional
+ import torch
+ import torch.nn as nn
+ import torch.nn.functional as F
++import os
+ 
+ import vllm.envs as envs
+ from vllm.attention import AttentionType
+@@ -189,8 +190,15 @@ class Attention(nn.Module):
+         # torch.compile works by registering the attention as one giant
+         # opaque custom op. For other platforms, we directly call them
+         # and let torch.compile handle them.
+-        self.use_direct_call = not current_platform.is_cuda_alike(
+-        ) and not current_platform.is_cpu()
++
++        #If you don't use `unified_attention_with_output`, you might get better performance.
++        #This could be because it hasn't been adapted for the MI300 yet.
++        self.IsAmdSpeicalTarget = False
++        self.rocm_arch = os.environ.get('PYTORCH_ROCM_ARCH', '')
++        if rocm_arch in ('gfx942', 'gfx90a'):
++            self.IsAmdSpeicalTarget = True
++        self.use_direct_call = ((not current_platform.is_cuda_alike(
++        ) and not current_platform.is_cpu()) or self.IsAmdSpeicalTarget)
+ 
+         self.use_output = self.attn_backend.accept_output_buffer
+         compilation_config = get_current_vllm_config().compilation_config
